@@ -1,0 +1,8 @@
+# Install on iLab inside your own env (see README). Versions are lower bounds.
+torch>=2.3
+transformers>=4.56   # Qwen3 support and the dtype= argument
+accelerate>=0.30
+numpy>=1.26
+tqdm>=4.66
+# optional: better keyword extraction for the keyword-aggregation defence
+# spacy>=3.7  (then: python -m spacy download en_core_web_sm)
