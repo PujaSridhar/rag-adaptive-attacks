@@ -3,7 +3,6 @@
 #SBATCH --output=logs/%x-%j.out
 #SBATCH -G 1
 #SBATCH --mem=40g
-#SBATCH -c 4
 #SBATCH --time=10:00:00
 # Week-1 grid on ONE GPU, run one after another so it never takes more than one GPU
 # from your group (Patch Race shares the same limits).

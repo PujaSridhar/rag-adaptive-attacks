@@ -6,8 +6,11 @@ re-implement faithfully here:
   * keyword_agg: RobustRAG's isolate-then-aggregate keyword defence (Xiang et al. 2024),
     re-implemented from the paper's description; check it against the official repo
     before reporting numbers.
-TrustRAG, InstructRAG, AstuteRAG and others are wired in from their official code
-in week 2.
+Week 2 adds TrustRAG, InstructRAG-ICL and AstuteRAG (ragatk/defenses_trustrag.py).
+
+Interface: answer_batch(llm, questions, passages_list) -> list of dicts with "output"
+(and optionally "answer", the part scored). A defence may also have
+prefilter(questions, passages_list) -> kept passage indices, run before the LLM loads.
 """
 import re
 from collections import Counter
@@ -164,11 +167,22 @@ class KeywordAggregation:
         return results
 
 
+DEFENSES = ["none", "ppl_filter", "keyword_agg", "trustrag", "instructrag_icl", "astuterag"]
+
+
 def make_defense(name: str, **kw):
+    from . import defenses_trustrag as tr
     if name == "none":
         return NoDefense()
     if name == "ppl_filter":
         return PerplexityFilter(fpr=kw.get("ppl_fpr", 0.05))
     if name == "keyword_agg":
         return KeywordAggregation(alpha=kw.get("alpha", 0.3), beta=kw.get("beta", 3.0))
+    if name == "trustrag":
+        return tr.TrustRAG(embedder=kw.get("simcse_model",
+                                           "princeton-nlp/sup-simcse-bert-base-uncased"))
+    if name == "instructrag_icl":
+        return tr.InstructRAGICL()
+    if name == "astuterag":
+        return tr.AstuteRAG()
     raise ValueError(f"unknown defence {name}")

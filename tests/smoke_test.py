@@ -56,9 +56,12 @@ def main():
     json.dump({"dataset": "toy", "pool_size": 10, "items": items}, open(cache, "w"))
 
     out = os.path.join(root, "results")
-    for attack, defense in [("none", "none"), ("poisonedrag", "none"),
-                            ("poisonedrag", "ppl_filter"), ("poisonedrag", "keyword_agg")]:
+    runs = [("none", "none"), ("poisonedrag", "none")]
+    runs += [(a, d) for d in ("ppl_filter", "keyword_agg", "trustrag", "instructrag_icl",
+                              "astuterag") for a in ("none", "poisonedrag")]
+    for attack, defense in runs:
         cmd = [sys.executable, "run.py", "--cache", cache, "--model", llm_dir, "--retriever", ret_dir,
+               "--simcse_model", ret_dir,
                "--attack", attack, "--defense", defense, "--max_new_tokens", "4",
                "--out_dir", out, "--check_scores"]
         print(">>", " ".join(cmd[2:]), flush=True)

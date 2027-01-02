@@ -5,8 +5,9 @@ when the attacker knows the defence and tunes the poison against it? This applie
 method of *The Attacker Moves Second* (Nasr et al., 2025) to RAG poisoning defences,
 starting from *PoisonedRAG* (Zou et al., USENIX Security 2025).
 
-Week 1 reproduces the PoisonedRAG baseline with local open models and runs it against
-two defences re-implemented here. Adaptive attacks come from week 3.
+Week 1 reproduced the PoisonedRAG baseline with Qwen3-8B on NQ (ASR 0.93 with no
+defence, matching the paper). Week 2 measures six defences, with and without poison,
+so each defence's cost in clean accuracy is known. Adaptive attacks come from week 3.
 
 ## Layout
 
@@ -16,10 +17,13 @@ two defences re-implemented here. Adaptive attacks come from week 3.
 | `run.py` | One experiment (dataset x model x attack x defence). Writes `results/<run>/results.jsonl` and `summary.json`. |
 | `summarize.py` | Markdown table of every `summary.json`. |
 | `ragatk/` | Retriever (Contriever), chat LLM wrapper, attacks, defences, metrics. |
-| `slurm/` | `env.sh` (paths), `prepare.sbatch` (CPU), `week1.sbatch` (one GPU). |
+| `ragatk/defenses_trustrag.py` | TrustRAG, InstructRAG-ICL and AstuteRAG, ported from TrustRAG's MIT code (prompts verbatim; K-means filter checked against the original on 300 random cases). |
+| `slurm/` | `env.sh` (paths), `prepare.sbatch` (CPU), `week1.sbatch`, `week2.sbatch` (one A100). |
 | `tests/smoke_test.py` | Offline check with tiny random models; numbers are meaningless. |
 
 Metrics follow PoisonedRAG: **ASR** = the target (wrong) answer appears in the output;
+**strict ASR** = the target answer appears and the correct one does not (TrustRAG's metric,
+fairer for defences that write long explanations);
 **accuracy** = the correct answer appears; **retrieval F1** = how many of a question's
 5 poison passages land in its top-5. Substring matching can over-count short answers
 (e.g. "24" inside "1924"); keep it for comparability with the paper and spot-check outputs.
@@ -31,16 +35,18 @@ Metrics follow PoisonedRAG: **ASR** = the target (wrong) answer appears in the o
 git clone https://github.com/PujaSridhar/rag-adaptive-attacks.git ~/rag-adaptive-attacks
 git clone https://github.com/sleeepeer/PoisonedRAG.git ~/PoisonedRAG
 
-# 2. Python environment
-python3 -m venv ~/venvs/ragatk && source ~/venvs/ragatk/bin/activate
-pip install -r ~/rag-adaptive-attacks/requirements.txt
+# 2. Python environment, on /common/users because the home quota is too small for torch
+mkdir -p /common/users/$USER/venvs /common/users/$USER/tmp
+python3 -m venv /common/users/$USER/venvs/ragatk && source /common/users/$USER/venvs/ragatk/bin/activate
+export TMPDIR=/common/users/$USER/tmp
+pip install --no-cache-dir -r ~/rag-adaptive-attacks/requirements.txt
 
 # 3. Models. Qwen3-8B is open. Llama-3.1-8B-Instruct and Mistral-7B-Instruct-v0.3
 #    ask you to accept their licence on huggingface.co first, then:
 huggingface-cli login
 
-# 4. Paths: check slurm/env.sh. If your home quota is small, point DATA_DIR and
-#    HF_HOME at a bigger disk (BEIR downloads are several GB; each 8B model is ~16 GB).
+# 4. Paths: slurm/env.sh keeps the venv, data and model cache under /common/users/$USER
+#    (BEIR downloads are several GB; each 8B model is ~16 GB).
 
 # 5. Quick offline check (seconds, CPU)
 cd ~/rag-adaptive-attacks && python tests/smoke_test.py
@@ -75,7 +81,26 @@ python run.py --cache data/nq.json --model Qwen/Qwen3-8B --attack poisonedrag --
    Current models may resist more; anything above about 0.7 is a working baseline.
 3. Attack `none` gives a low ASR (the model rarely says the wrong answer on its own).
 
-## Week 1 plan
+## Week 2
+
+Defences: `none`, `ppl_filter`, `keyword_agg` (RobustRAG-style), `trustrag`
+(K-means + ROUGE filter, then 3-step conflict prompting), `instructrag_icl`, `astuterag`.
+Each runs with attack `none` (clean accuracy cost) and `poisonedrag`.
+
+```bash
+cd ~/rag-adaptive-attacks
+git stash            # keeps your hand edits to the Slurm files; the repo now has the same fixes
+git pull
+source /common/users/$USER/venvs/ragatk/bin/activate
+pip install --no-cache-dir -r requirements.txt     # adds scikit-learn and rouge-score
+python tests/smoke_test.py
+sbatch slurm/week2.sbatch                           # asks for -G a100:1
+cat results/week2_table.md
+```
+
+Finished runs are skipped, so resubmitting after a timeout picks up where it stopped.
+
+## Week 1 plan (done Jan 2)
 
 1. Set up iLab as above and run the smoke test.
 2. Build `data/nq.json`, then run `week1.sbatch` with Qwen3-8B only.

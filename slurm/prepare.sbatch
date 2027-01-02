@@ -2,7 +2,6 @@
 #SBATCH --job-name=rag-prepare
 #SBATCH --output=logs/%x-%j.out
 #SBATCH --mem=24g
-#SBATCH -c 2
 #SBATCH --time=04:00:00
 # CPU-only job: downloads BEIR nq, hotpotqa, msmarco and builds data/<dataset>.json.
 # Submit from the project folder:  sbatch slurm/prepare.sbatch
